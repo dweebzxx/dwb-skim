@@ -6,6 +6,13 @@ private final class SkimPlayerWindow: NSWindow {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown,
+           event.keyCode == 53,
+           ShortcutModifiers(eventFlags: event.modifierFlags).isEmpty,
+           let controller = windowController as? PlayerWindowController,
+           controller.handleFullscreenQueueEscape(isRepeat: event.isARepeat) {
+            return
+        }
+        if event.type == .keyDown,
            !ShortcutFocusRouting.focusedControlTakesKey(
                 focusedControlKind, keyCode: event.keyCode,
                 modifiers: ShortcutModifiers(eventFlags: event.modifierFlags)),
@@ -127,6 +134,7 @@ class PlayerWindowController: NSWindowController {
     private let skimControlsRestoreButton = SkimRestoreHandleButton()
     private var skimControlsVisibility = SkimControlsVisibilityState()
     private var queuePage: QueuePageView!
+    private let queuePanelContainer = QueuePanelContainerView(frame: .zero)
     // The 1 pt `border` rule between the stage and the queue panel (design system `QueuePanel`).
     private let queueSeparator = DWBRuleView(kind: .border, vertical: true)
     // Invisible 8 pt grab zone over the separator; drags the shared edge (P51).
@@ -434,6 +442,9 @@ class PlayerWindowController: NSWindowController {
     private var replacementStartWorkItem: DispatchWorkItem? = nil
     private var replacementStartSequence = 0
     private var isPlayerSessionPaused = false
+    /// True from a user Stop until an item loads or plays again. Only the queue-open rule reads it: VLCKit stops
+    /// asynchronously, and a video stopped during a pause looks like a video assigned during a pause (P61).
+    private var isStoppedByUser = false
 
     /// Raw value of the last player state seen in `mediaPlayerStateChanged` (-1 before any).
     /// Set on the main queue from the state captured on the VLC callback thread; read only by the
@@ -689,8 +700,10 @@ class PlayerWindowController: NSWindowController {
 
         queuePage = QueuePageView(frame: .zero)
         queuePage.delegate = self
-        queuePage.isHidden = true
-        cv.addSubview(queuePage)
+        queuePage.autoresizingMask = [.width, .height]
+        queuePanelContainer.addSubview(queuePage)
+        queuePanelContainer.setVisibleImmediately(false)
+        cv.addSubview(queuePanelContainer)
 
         queueSeparator.isHidden = true
         cv.addSubview(queueSeparator)
@@ -761,6 +774,7 @@ class PlayerWindowController: NSWindowController {
         guard UserDefaults.standard.bool(forKey: SettingsWindowController.queuePanelOpenAtLaunchKey) else { return }
         isQueuePageOpen = true
         layoutPlayerViews()
+        applyQueueOpenRule()
     }
 
     // MARK: - Player construction
@@ -923,6 +937,14 @@ class PlayerWindowController: NSWindowController {
             assertionFailure("Arrow shortcuts must be resolved before the standard shortcut switch")
             return false
         }
+    }
+
+    fileprivate func handleFullscreenQueueEscape(isRepeat: Bool) -> Bool {
+        guard showsFullscreenQueueCard else { return false }
+        if !isRepeat, !queuePage.clearFocusedSearchForFullscreenEscape() {
+            window?.toggleFullScreen(nil)
+        }
+        return true
     }
 
     /// Uses VLCKit's native relative seek operation, including its established
@@ -1107,7 +1129,8 @@ class PlayerWindowController: NSWindowController {
 
     @objc private func titleOverlaySettingDidChange() {
         configuredShowTitleOverlay = SettingsWindowController.isShowTitleOverlayEnabled()
-        failureMessage.place(in: videoSurface?.frame ?? .zero, topOffset: failureMessageTopOffset)
+        failureMessage.place(in: stageOverlayFrame, topOffset: failureMessageTopOffset,
+                             horizontalInset: stageHUDHorizontalInset)
         DebugConsoleController.log("settings", "titleOverlay=\(configuredShowTitleOverlay)")
     }
 
@@ -1164,7 +1187,7 @@ class PlayerWindowController: NSWindowController {
     /// methods the chips reach. Both end in `performQueuePagePrefixRename`. This is the only caller
     /// that passes `.key`, so it is the only path that can advance after a prefix is added (P52).
     private func applyPrefixShortcut(_ kind: QueueMarkerChip.Kind) {
-        if !queuePage.isHidden {
+        if isQueuePageOpen, !queuePanelContainer.isHidden {
             queuePage.applyPrefix(kind, origin: .key)
             return
         }
@@ -1257,7 +1280,6 @@ class PlayerWindowController: NSWindowController {
 
         if mode == .fullscreen {
             // Stable fullscreen: full-bleed video with cinematic overlay controls.
-            queuePage.isHidden = true
             queueSeparator.isHidden = true
             queuePanelResizeHandle.isHidden = true
             skimSettingsStrip.isHidden = true
@@ -1273,7 +1295,15 @@ class PlayerWindowController: NSWindowController {
                 transport.layer?.cornerRadius  = 0
                 transport.layer?.masksToBounds = false
                 transport.setFullscreenStyle(true)
+                cv.addSubview(transport, positioned: .above, relativeTo: videoTitleOverlay)
+                cv.addSubview(queuePanelContainer, positioned: .above, relativeTo: transport)
+                queuePanelContainer.setVisibleImmediately(false)
+                queuePage.setFullscreenCardStyle(true)
             }
+            if isQueuePageOpen {
+                queuePanelContainer.setCardFrame(DWBMetrics.queueCardFrame(in: fullscreenQueueBounds(in: cv)))
+            }
+            queuePanelContainer.fadeCard(visible: isQueuePageOpen)
 
         } else {
             // Windowed baseline — covers both .windowed and .exitingFullscreenSettling.
@@ -1300,19 +1330,23 @@ class PlayerWindowController: NSWindowController {
                 transport.layer?.cornerRadius  = 0
                 transport.layer?.masksToBounds = false
                 transport.setFullscreenStyle(false)
+                cv.addSubview(transport, positioned: .above, relativeTo: imageDisplayView)
+                cv.addSubview(queuePanelContainer, positioned: .below, relativeTo: queueSeparator)
+                queuePanelContainer.removeCardSurface()
+                queuePage.setFullscreenCardStyle(false)
             }
 
             if isQueuePageOpen {
-                queuePage.isHidden = false
+                queuePanelContainer.setVisibleImmediately(true)
                 queueSeparator.isHidden = false
                 queueSeparator.frame = NSRect(x: videoW, y: 0, width: 1, height: contentHeight)
-                queuePage.frame = NSRect(x: videoW + 1, y: 0, width: max(0, queueW - 1), height: contentHeight)
+                queuePanelContainer.frame = NSRect(x: videoW + 1, y: 0, width: max(0, queueW - 1), height: contentHeight)
                 let grabHalf = QueuePanelWidthPolicy.grabZoneHalfWidth
                 queuePanelResizeHandle.isHidden = false
                 queuePanelResizeHandle.frame = NSRect(x: videoW - grabHalf, y: 0, width: grabHalf * 2, height: contentHeight)
                 queuePanelResizeHandle.accessibilityWidthValue = "\(Int(queueW.rounded())) points"
             } else {
-                queuePage.isHidden = true
+                queuePanelContainer.setVisibleImmediately(false)
                 queueSeparator.isHidden = true
                 queuePanelResizeHandle.isHidden = true
             }
@@ -1320,20 +1354,51 @@ class PlayerWindowController: NSWindowController {
 
         // Image display view always matches videoSurface — covers both fullscreen and windowed.
         imageDisplayView?.frame = videoSurface.frame
-        let stage = videoSurface.frame
-        volumeOverlay.frame = NSRect(x: stage.minX + (stage.width - VolumeOverlayView.size.width) / 2,
-                                     y: stage.minY + DWBMetrics.hudBottomOffset,
-                                     width: VolumeOverlayView.size.width,
-                                     height: VolumeOverlayView.size.height)
-        statusHUD.place(in: stage)
-        undoToast.place(in: stage, bottomOffset: undoToastBottomOffset)
-        failureMessage.place(in: stage, topOffset: failureMessageTopOffset)
-        if !dropZoneView.isHidden { dropZoneView.frame = stage }
-
+        layoutStageOverlays()
         applyScaleMode()
-        videoTitleOverlay.place(in: stage)
         applyPlaybackChromeVisibility(transport.chromeVisibilityState, animated: false)
         updatePlaybackChromeTrackingAreas()
+    }
+
+    private func fullscreenQueueBounds(in contentView: NSView) -> NSRect {
+        let bounds = contentView.bounds
+        guard let window, let screen = window.screen, screen.safeAreaInsets.top > 0 else { return bounds }
+        // AppKit can already place native fullscreen content below the camera housing.
+        // Cap the top at the screen's safe edge so an inset is never applied twice.
+        let safeTop = NSPoint(x: screen.frame.minX, y: screen.frame.maxY - screen.safeAreaInsets.top)
+        let topInContent = contentView.convert(window.convertPoint(fromScreen: safeTop), from: nil).y
+        return NSRect(x: bounds.minX, y: bounds.minY, width: bounds.width,
+                      height: max(0, min(bounds.maxY, topInContent) - bounds.minY))
+    }
+
+    private var showsFullscreenQueueCard: Bool { layoutMode == .fullscreen && isQueuePageOpen }
+
+    private var stageOverlayFrame: NSRect {
+        let stage = videoSurface?.frame ?? .zero
+        return showsFullscreenQueueCard ? DWBMetrics.queueCardOpenStage(in: stage) : stage
+    }
+
+    private var stageHUDHorizontalInset: CGFloat {
+        // The existing HUDs leave 20 points at each edge of the regular stage.
+        showsFullscreenQueueCard ? DWBMetrics.queueCardInset : 20
+    }
+
+    private func layoutStageOverlays() {
+        let stage = stageOverlayFrame
+        let inset = stageHUDHorizontalInset
+        let volumeWidth = showsFullscreenQueueCard
+            ? min(VolumeOverlayView.size.width, max(0, stage.width - 2 * inset))
+            : VolumeOverlayView.size.width
+        volumeOverlay.frame = NSRect(x: stage.midX - volumeWidth / 2,
+                                     y: stage.minY + DWBMetrics.hudBottomOffset,
+                                     width: volumeWidth,
+                                     height: VolumeOverlayView.size.height)
+        statusHUD.place(in: stage, horizontalInset: inset)
+        undoToast.place(in: stage, bottomOffset: undoToastBottomOffset, horizontalInset: inset)
+        failureMessage.place(in: stage, topOffset: failureMessageTopOffset, horizontalInset: inset)
+        if !dropZoneView.isHidden { dropZoneView.frame = stage }
+
+        videoTitleOverlay.place(in: stage, horizontalInset: inset)
     }
 
     private func setSkimControlsVisible(_ visible: Bool) {
@@ -1397,7 +1462,8 @@ class PlayerWindowController: NSWindowController {
     /// Cancels and restarts any existing overlay timer so rapid track changes
     /// don't stack multiple hide timers.
     func showVideoTitleOverlay(title: String) {
-        videoTitleOverlay.show(title: title, in: videoSurface?.frame ?? .zero, hold: 5.0)
+        videoTitleOverlay.show(title: title, in: stageOverlayFrame, hold: 5.0,
+                               horizontalInset: stageHUDHorizontalInset)
     }
 
     // MARK: - Failure message
@@ -1409,7 +1475,8 @@ class PlayerWindowController: NSWindowController {
     }
 
     private func showPlaybackFailureMessage(filename: String) {
-        failureMessage.show(filename: filename, in: videoSurface?.frame ?? .zero, topOffset: failureMessageTopOffset)
+        failureMessage.show(filename: filename, in: stageOverlayFrame, topOffset: failureMessageTopOffset,
+                            horizontalInset: stageHUDHorizontalInset)
     }
 
     // MARK: - Undo toast
@@ -1419,8 +1486,9 @@ class PlayerWindowController: NSWindowController {
 
     private func showUndoToast(for step: SkimMarkerRenameUndoStep) {
         undoToast.show(UndoToastPresentation(step: step),
-                       in: videoSurface?.frame ?? .zero,
-                       bottomOffset: undoToastBottomOffset)
+                       in: stageOverlayFrame,
+                       bottomOffset: undoToastBottomOffset,
+                       horizontalInset: stageHUDHorizontalInset)
     }
 
     // MARK: - Status HUD
@@ -1429,7 +1497,7 @@ class PlayerWindowController: NSWindowController {
     private func showStatusHUD(symbol: String, tint: NSColor, title: String, detail: String?, hold: TimeInterval) {
         volumeOverlay.dismissImmediately()
         statusHUD.show(symbol: symbol, tint: tint, title: title, detail: detail, hold: hold,
-                       in: videoSurface?.frame ?? .zero)
+                       in: stageOverlayFrame, horizontalInset: stageHUDHorizontalInset)
     }
 
     /// "Window limit reached" on this window, in place of a modal alert.
@@ -1451,7 +1519,8 @@ class PlayerWindowController: NSWindowController {
                        title: confirmation.text,
                        detail: confirmation.rule,
                        hold: DWBMotion.syncHold,
-                       in: videoSurface?.frame ?? .zero,
+                       in: stageOverlayFrame,
+                       horizontalInset: stageHUDHorizontalInset,
                        spoken: confirmation.spoken)
     }
 
@@ -1474,7 +1543,7 @@ class PlayerWindowController: NSWindowController {
     // MARK: - Drop zone
 
     func showDropZone(_ presentation: DropZonePresentation) {
-        dropZoneView.show(presentation, over: videoSurface?.frame ?? .zero)
+        dropZoneView.show(presentation, over: stageOverlayFrame)
     }
 
     func hideDropZone() {
@@ -2067,10 +2136,38 @@ class PlayerWindowController: NSWindowController {
         DebugConsoleController.log("queue", "page: \(isQueuePageOpen ? "open" : "close")")
         if isQueuePageOpen {
             // Synchronous path on user-open so the panel doesn't show empty for a tick.
-            refreshQueuePageNow()
+            refreshQueuePageNow(isOpening: true)
         }
         layoutPlayerViews()
+        if isQueuePageOpen { applyQueueOpenRule() }
         transport.update()
+    }
+
+    /// Runs once for each closed-to-open change of the queue, by every route, after the layout has given the panel
+    /// its frame (P61). Moving an open queue between the side panel and the fullscreen card is not an open.
+    private func applyQueueOpenRule() {
+        queuePage.applyOpenRule(hasCurrentItem: queueOpenPlaybackFacts.hasCurrentItem)
+    }
+
+    private var queueOpenPlaybackFacts: QueueOpenPlaybackFacts {
+        let video: QueueOpenPlaybackFacts.Video
+        if let currentPath = currentMediaURL?.standardizedFileURL.path,
+           player.media?.url?.standardizedFileURL.path == currentPath {
+            switch player.state {
+            case .stopped: video = player.isPlaying ? .active : .stopped
+            case .ended, .error: video = .finished
+            default: video = .active
+            }
+        } else {
+            video = .notLoaded
+        }
+        return QueueOpenPlaybackFacts(
+            hasQueueItem: playbackSet.indices.contains(currentSetIndex) && currentMediaURL != nil,
+            isStoppedByUser: isStoppedByUser,
+            showsImage: currentItemIsImage,
+            video: video,
+            isSessionPaused: isPlayerSessionPaused
+        )
     }
 
     // MARK: - Queue panel width (P51)
@@ -2125,7 +2222,7 @@ class PlayerWindowController: NSWindowController {
         }
     }
 
-    private func refreshQueuePageNow() {
+    private func refreshQueuePageNow(isOpening: Bool = false) {
         let urls = displayOrder.map { playbackSet[$0] }
         var qItems: [QueuePageView.Item] = []
 
@@ -2173,7 +2270,8 @@ class PlayerWindowController: NSWindowController {
                          currentIndex: currentDisplayIndex,
                          sortMode: queueSortMode,
                          totalDurationText: queueTotalDurationText(for: urls),
-                         originalRootURL: sourceFolderURLs.first)
+                         originalRootURL: sourceFolderURLs.first,
+                         selectionFollowsPlayback: !isOpening)
     }
 
     // MARK: - Reveal in Finder
@@ -2794,6 +2892,7 @@ class PlayerWindowController: NSWindowController {
             setImageSlideshowPaused(false, now: now)
         } else if let currentURL = currentMediaURL,
                   player.media?.url?.standardizedFileURL.path == currentURL.standardizedFileURL.path {
+            isStoppedByUser = false
             armPlaybackStartHandshake(reason: "session-resume",
                                       expectedURL: currentURL,
                                       expectedSessionID: currentPlaybackSessionID,
@@ -3068,6 +3167,7 @@ class PlayerWindowController: NSWindowController {
             player.stop()
         }
         if reason == "user-stop" {
+            isStoppedByUser = true
             openQueuePageAfterUserStop()
         } else {
             transport.update()
@@ -3075,9 +3175,11 @@ class PlayerWindowController: NSWindowController {
     }
 
     private func openQueuePageAfterUserStop() {
+        let wasOpen = isQueuePageOpen
         isQueuePageOpen = true
-        refreshQueuePageNow()
+        refreshQueuePageNow(isOpening: !wasOpen)
         layoutPlayerViews()
+        if !wasOpen { applyQueueOpenRule() }
         transport.update()
     }
 
@@ -3096,6 +3198,7 @@ class PlayerWindowController: NSWindowController {
 
         let url = playbackSet[idx]
         let hadExistingMedia = player.media != nil
+        isStoppedByUser = false
         currentPlaybackSessionID += 1
         queueEndedNaturally = false
         activePreviewRange = nil
@@ -5435,6 +5538,8 @@ extension PlayerWindowController: NSWindowDelegate {
         // but layoutMode now returns .exitingFullscreenSettling, so layoutPlayerViews()
         // applies windowed-baseline geometry instead of fullscreen HUD geometry.
         isExitingFullscreen = true
+        queuePanelContainer.setVisibleImmediately(false)
+        layoutStageOverlays()
         applyWindowOpacity(reason: "fullscreen-will-exit", force: true)
         DebugConsoleController.log("window", "exitFullscreen")
         logChromeState("windowWillExitFullScreen")
@@ -6076,9 +6181,7 @@ extension PlayerWindowController: QueuePageViewDelegate {
     }
 
     func queuePageDidRequestClose(_ view: QueuePageView) {
-        isQueuePageOpen = false
-        layoutPlayerViews()
-        transport.update()
+        if isQueuePageOpen { toggleQueuePage() }
     }
 
     func queuePageDidRequestAddMedia(_ view: QueuePageView) {

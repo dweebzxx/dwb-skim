@@ -34,8 +34,81 @@ protocol QueuePageViewDelegate: AnyObject {
     func queuePageDidRequestMarkerRenameUndo(_ view: QueuePageView)
 }
 
+/// Hosts the same queue view in both layouts. The outer layer casts the card's
+/// shadow while QueuePageView clips its contents and draws the inside edge.
+final class QueuePanelContainerView: NSView {
+    private static let fadeKey = "queueCardFade"
+    private var fadeGeneration = 0
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.shadowColor = NSColor.black.cgColor
+        layer?.shadowRadius = DWBMetrics.queueCardShadowBlur / 2
+        layer?.shadowOffset = CGSize(width: 0, height: -DWBMetrics.queueCardShadowOffsetY)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func setCardFrame(_ frame: NSRect) {
+        self.frame = frame
+        let radius = DWBMetrics.queueCardRadius
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        layer?.shadowOpacity = Float(DWBMetrics.queueCardShadowAlpha)
+        CATransaction.commit()
+    }
+
+    func removeCardSurface() {
+        layer?.shadowOpacity = 0
+        layer?.shadowPath = nil
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // A closing card fades visually but releases input immediately.
+        guard alphaValue > 0 else { return nil }
+        return super.hitTest(point)
+    }
+
+    func setVisibleImmediately(_ visible: Bool) {
+        fadeGeneration += 1
+        layer?.removeAnimation(forKey: Self.fadeKey)
+        isHidden = !visible
+        alphaValue = visible ? 1 : 0
+    }
+
+    func fadeCard(visible: Bool) {
+        let target: CGFloat = visible ? 1 : 0
+        let duration = DWBAccessibility.duration(DWBMotion.queueCard)
+        guard duration > 0, let layer else {
+            setVisibleImmediately(visible)
+            return
+        }
+        guard alphaValue != target else { return }
+        let start = isHidden ? 0 : layer.presentation()?.opacity ?? layer.opacity
+        fadeGeneration += 1
+        let generation = fadeGeneration
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = start
+        fade.toValue = target
+        fade.duration = duration
+        fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { [weak self] in
+            guard let self, self.fadeGeneration == generation else { return }
+            self.isHidden = !visible
+        }
+        isHidden = false
+        alphaValue = target
+        layer.add(fade, forKey: Self.fadeKey)
+        CATransaction.commit()
+    }
+}
+
 /// Full in-window Queue Page panel.
-/// Designed for the player's compact 280-360 point right-side panel.
 /// Shows the playback set in current traversal order with filename, duration,
 /// and file size. Supports single-click selection, double-click playback, and
 /// queue file actions.
@@ -83,15 +156,19 @@ final class QueuePageView: NSView, NSSearchFieldDelegate {
         }
     }
 
+    /// `selectionFollowsPlayback` is true for a refresh of an open queue. The refresh that opens the queue passes
+    /// false, so that only `applyOpenRule` changes the selection on open (P61).
     func update(items: [Item],
                 currentIndex: Int,
                 sortMode: QueueSortMode,
                 totalDurationText: String,
-                originalRootURL: URL?) {
+                originalRootURL: URL?,
+                selectionFollowsPlayback: Bool) {
         let selectedItemIDs = Set(tableView.selectedRowIndexes.compactMap { row -> String? in
             guard let item = visibleItem(at: row) else { return nil }
             return item.id
         })
+        let previousCurrentItemID = itemID(atDisplayIndex: currentDisplayIndex)
         let scroll = currentIndex != currentDisplayIndex && currentIndex >= 0
         self.items = items
         self.currentDisplayIndex = currentIndex
@@ -102,10 +179,50 @@ final class QueuePageView: NSView, NSSearchFieldDelegate {
         updateHeaderState()
         updateHeaderSortIndicators()
         applySearchFilter(preservingSelectedItemIDs: selectedItemIDs)
+        if selectionFollowsPlayback,
+           QueueOpenPolicy.selectionFollowsPlayback(selectedItemIDs: selectedItemIDs,
+                                                    previousCurrentItemID: previousCurrentItemID,
+                                                    currentItemID: itemID(atDisplayIndex: currentDisplayIndex)) {
+            selectCurrentRowOnly()
+        }
         if scroll {
             scrollNowPlayingToTop()
         }
         applyColumnLayout(reason: "queue-reload", forceDiagnostic: false)
+    }
+
+    /// The queue-open rule (P61): the current item's row goes to the top of the list, or as far as the list scrolls,
+    /// and becomes the only selected row. The window calls this after the refresh and after the panel has its frame.
+    /// Keyboard focus does not move.
+    func applyOpenRule(hasCurrentItem: Bool) {
+        guard case .scrollToAndSelect(let row) = QueueOpenPolicy.openAction(
+            hasCurrentItem: hasCurrentItem,
+            currentVisibleRow: visibleRow(forDisplayIndex: currentDisplayIndex)) else { return }
+        // Lay out now, so the list height and the row rects are final before the scroll.
+        needsLayout = true
+        layoutSubtreeIfNeeded()
+        tableView.tile()
+        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        let clipView = scrollView.contentView
+        var target = clipView.bounds
+        target.origin.y = tableView.rect(ofRow: row).minY
+        // The constraint stops at the end of the list, so no blank space shows below the last row.
+        clipView.scroll(to: clipView.constrainBoundsRect(target).origin)
+        scrollView.reflectScrolledClipView(clipView)
+    }
+
+    /// Selects the current item's row alone. With that row hidden by search or the bookmark filter, nothing stays
+    /// selected.
+    private func selectCurrentRowOnly() {
+        if let row = visibleRow(forDisplayIndex: currentDisplayIndex) {
+            tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        } else {
+            tableView.deselectAll(nil)
+        }
+    }
+
+    private func itemID(atDisplayIndex index: Int) -> String? {
+        items.indices.contains(index) ? items[index].id : nil
     }
 
     private func scrollNowPlayingToTop() {
@@ -348,13 +465,21 @@ final class QueuePageView: NSView, NSSearchFieldDelegate {
     }
 
     @objc private func accessibilityDidChange() {
+        layer?.borderColor = DWBAccessibility.border.cgColor
         tableView.reloadData()
+    }
+
+    func setFullscreenCardStyle(_ enabled: Bool) {
+        layer?.cornerRadius = enabled ? DWBMetrics.queueCardRadius : 0
+        layer?.masksToBounds = enabled
+        layer?.borderWidth = enabled ? DWBMetrics.queueCardEdge : 0
+        layer?.borderColor = DWBAccessibility.border.cgColor
     }
 
     // MARK: - Layout
 
     /// The panel's geometry, top to bottom: the 52 pt header (its own 1 pt gridLine rule inside it), the list, and the
-    /// 78 pt two-row footer. Compact below 390 pt, which is every supported panel width.
+    /// 78 pt two-row footer. Compact below 390 pt.
     override func layout() {
         super.layout()
         let b = bounds
@@ -764,6 +889,14 @@ final class QueuePageView: NSView, NSSearchFieldDelegate {
         window?.makeFirstResponder(searchField)
     }
 
+    func clearFocusedSearchForFullscreenEscape() -> Bool {
+        guard let editor = searchField.currentEditor() as? NSTextView,
+              editor === window?.firstResponder, !editor.string.isEmpty else { return false }
+        editor.string = ""
+        clearSearchKeepingFocus()
+        return true
+    }
+
     private func showAllMedia() {
         guard bookmarkFilterEnabled else { return }
         bookmarkFilterTapped()
@@ -796,7 +929,11 @@ final class QueuePageView: NSView, NSSearchFieldDelegate {
 
     @objc private func deleteTapped() {
         let selectedRows = tableView.selectedRowIndexes
-        let minRow = selectedRows.min()
+        // When the only selected row is the playing one, the refresh moves the selection to the new playing item,
+        // which a rebuilt Shuffle or Weighted order can put on another row (P61).
+        let removesOnlyPlayingRow = selectedRows.count == 1
+            && selectedRows.first.flatMap { displayIndex(forVisibleRow: $0) } == currentDisplayIndex
+        let minRow = removesOnlyPlayingRow ? nil : selectedRows.min()
         let rows = selectedRowsOrCurrentRowDescending()
         guard !rows.isEmpty else { return }
         if rows.count == 1 {

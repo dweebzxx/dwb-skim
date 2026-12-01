@@ -180,21 +180,21 @@ final class TitleOverlayView: HUDSurfaceView {
 
     required init?(coder: NSCoder) { fatalError("programmatic only") }
 
-    func show(title: String, in stage: NSRect, hold: TimeInterval) {
+    func show(title: String, in stage: NSRect, hold: TimeInterval, horizontalInset: CGFloat) {
         self.title = title
-        place(in: stage)
+        place(in: stage, horizontalInset: horizontalInset)
         setAccessibilityLabel(title)
         present(hold: hold)
     }
 
     /// Sizes and positions the overlay: at most 800 pt wide, 20 pt below the stage top.
-    func place(in stage: NSRect) {
+    func place(in stage: NSRect, horizontalInset: CGFloat) {
         guard !title.isEmpty, stage.width > 0, stage.height > 0 else { return }
         let compact = stage.width < 560
         let text = HUDText.filename(title, size: compact ? 17 : 20, weight: .semibold, color: DWBColor.textPrimary)
         let height: CGFloat = compact ? 38 : 42
         let padding: CGFloat = 18
-        let width = max(0, min(min(stage.width - 40, 800), HUDText.width(text) + padding * 2))
+        let width = max(0, min(stage.width - 2 * horizontalInset, 800, HUDText.width(text) + padding * 2))
         frame = NSRect(x: stage.minX + (stage.width - width) / 2,
                        y: stage.maxY - 20 - height,
                        width: width,
@@ -225,9 +225,9 @@ final class FailureMessageView: HUDSurfaceView {
 
     required init?(coder: NSCoder) { fatalError("programmatic only") }
 
-    func show(filename: String, in stage: NSRect, topOffset: CGFloat) {
+    func show(filename: String, in stage: NSRect, topOffset: CGFloat, horizontalInset: CGFloat) {
         message = "Unable to play \"\(filename)\""
-        place(in: stage, topOffset: topOffset)
+        place(in: stage, topOffset: topOffset, horizontalInset: horizontalInset)
         let spoken = "\(message) — skipped"
         setAccessibilityLabel(spoken)
         present(hold: DWBMotion.failureHold)
@@ -235,7 +235,7 @@ final class FailureMessageView: HUDSurfaceView {
     }
 
     /// Centered at the top of the stage, `topOffset` below its top edge.
-    func place(in stage: NSRect, topOffset: CGFloat) {
+    func place(in stage: NSRect, topOffset: CGFloat, horizontalInset: CGFloat) {
         guard !message.isEmpty, stage.width > 0, stage.height > 0 else { return }
         let truncation = NSMutableParagraphStyle()
         truncation.lineBreakMode = .byTruncatingTail
@@ -252,7 +252,7 @@ final class FailureMessageView: HUDSurfaceView {
         let padding: CGFloat = 14
         let icon: CGFloat = 16
         let gap: CGFloat = 10
-        let width = max(0, min(stage.width - 40, padding * 2 + icon + gap + HUDText.width(text)))
+        let width = max(0, min(stage.width - 2 * horizontalInset, padding * 2 + icon + gap + HUDText.width(text)))
         frame = NSRect(x: stage.minX + (stage.width - width) / 2,
                        y: stage.maxY - topOffset - Self.height,
                        width: width,
@@ -303,15 +303,15 @@ final class UndoToastView: HUDSurfaceView {
 
     /// Shows the toast centered horizontally on `stage`, its bottom edge `bottomOffset` above the stage bottom.
     /// A new rename replaces the one showing and restarts the 3 s hold.
-    func show(_ presentation: UndoToastPresentation, in stage: NSRect, bottomOffset: CGFloat) {
+    func show(_ presentation: UndoToastPresentation, in stage: NSRect, bottomOffset: CGFloat, horizontalInset: CGFloat) {
         self.presentation = presentation
-        place(in: stage, bottomOffset: bottomOffset)
+        place(in: stage, bottomOffset: bottomOffset, horizontalInset: horizontalInset)
         setAccessibilityLabel(presentation.announcement)
         present(hold: 3)
         announce(presentation.announcement, priority: .medium)
     }
 
-    func place(in stage: NSRect, bottomOffset: CGFloat) {
+    func place(in stage: NSRect, bottomOffset: CGFloat, horizontalInset: CGFloat) {
         guard let presentation, stage.width > 0, stage.height > 0 else { return }
         let leading = NSAttributedString(string: presentation.leadingText, attributes: [
             .font: NSFont.systemFont(ofSize: 12.5),
@@ -339,9 +339,9 @@ final class UndoToastView: HUDSurfaceView {
         let gap: CGFloat = 10
         let buttonWidth = button.preferredWidth
         let fixed = leftPadding + icon + gap + HUDText.width(leading) + gap + gap + buttonWidth + rightPadding
-        let maxWidth = max(0, min(stage.width - 40, 640))
+        let maxWidth = max(0, min(stage.width - 2 * horizontalInset, 640))
         let valueWidth = max(0, min(HUDText.width(value), maxWidth - fixed))
-        let width = fixed + valueWidth
+        let width = min(maxWidth, fixed + valueWidth)
 
         frame = NSRect(x: stage.minX + (stage.width - width) / 2,
                        y: stage.minY + bottomOffset,
@@ -493,12 +493,12 @@ final class StatusHUDView: HUDSurfaceView {
     /// `spoken` replaces the default "title. detail" announcement when the visible text uses
     /// separators that read badly aloud.
     func show(symbol: String, tint: NSColor, title: String, detail: String?, hold: TimeInterval,
-              in stage: NSRect, spoken: String? = nil) {
+              in stage: NSRect, horizontalInset: CGFloat, spoken: String? = nil) {
         symbolName = symbol
         symbolTint = tint
         currentTitle = title
         currentDetail = detail
-        place(in: stage)
+        place(in: stage, horizontalInset: horizontalInset)
         let spoken = spoken ?? [title, detail].compactMap { $0 }.joined(separator: ". ")
         setAccessibilityLabel(spoken)
         present(hold: hold)
@@ -506,7 +506,7 @@ final class StatusHUDView: HUDSurfaceView {
     }
 
     /// Centered on the stage, in the volume HUD's slot (`DWBMetrics.hudBottomOffset` above the stage bottom).
-    func place(in stage: NSRect) {
+    func place(in stage: NSRect, horizontalInset: CGFloat) {
         guard !currentTitle.isEmpty, stage.width > 0, stage.height > 0 else { return }
         iconView.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: Metrics.icon, weight: .regular))
@@ -517,7 +517,8 @@ final class StatusHUDView: HUDSurfaceView {
 
         let titleSize = titleLabel.intrinsicContentSize
         // The detail wraps onto a second line at the HUD's maximum width instead of truncating.
-        let maxTextWidth = max(0, min(stage.width - 40, Metrics.maxWidth)
+        let maxWidth = max(0, min(stage.width - 2 * horizontalInset, Metrics.maxWidth))
+        let maxTextWidth = max(0, maxWidth
                                - Metrics.padding.left - Metrics.icon - Metrics.gap - Metrics.padding.right)
         var detailSize = NSSize.zero
         if let detail = currentDetail, let font = detailLabel.font {
@@ -531,7 +532,7 @@ final class StatusHUDView: HUDSurfaceView {
         }
         let textWidth = max(ceil(titleSize.width), ceil(detailSize.width))
         let textHeight = ceil(titleSize.height) + (currentDetail == nil ? 0 : 1 + ceil(detailSize.height))
-        let width = min(min(stage.width - 40, Metrics.maxWidth),
+        let width = min(maxWidth,
                         Metrics.padding.left + Metrics.icon + Metrics.gap + textWidth + Metrics.padding.right)
         let height = max(DWBMetrics.statusHUDMinHeight, Metrics.padding.top + textHeight + Metrics.padding.bottom)
         frame = NSRect(x: stage.minX + (stage.width - width) / 2,

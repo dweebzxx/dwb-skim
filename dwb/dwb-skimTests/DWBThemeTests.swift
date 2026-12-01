@@ -51,6 +51,36 @@ final class DWBThemeTests: XCTestCase {
         assertSameColor(theme.accentRange, DWBColor.tealFillDark)
     }
 
+    // MARK: - Fullscreen queue card
+
+    func testQueueCardWidthUsesFractionAndClampsToContent() {
+        XCTAssertEqual(DWBMetrics.queueCardWidth(contentWidth: 1200), 360)
+        XCTAssertEqual(DWBMetrics.queueCardWidth(contentWidth: 1300), 390)
+        XCTAssertEqual(DWBMetrics.queueCardWidth(contentWidth: 1728), 440)
+        XCTAssertEqual(DWBMetrics.queueCardWidth(contentWidth: 380), 348)
+    }
+
+    func testQueueCardFrameRespectsSafeAreaInsetsAndRailGap() {
+        let safeArea = NSRect(x: 30, y: 20, width: 1728, height: 1000)
+        let card = DWBMetrics.queueCardFrame(in: safeArea)
+
+        XCTAssertEqual(safeArea.maxX - card.maxX, 16)
+        XCTAssertEqual(safeArea.maxY - card.maxY, 16)
+        XCTAssertEqual(card.minY - safeArea.minY, DWBMetrics.railHeight + 12)
+        XCTAssertEqual(card.width, 440)
+    }
+
+    func testQueueCardOpenStageKeepsFullHeightAndEndsBeforeCard() {
+        let bounds = NSRect(x: 30, y: 20, width: 1728, height: 1000)
+        let card = DWBMetrics.queueCardFrame(in: bounds)
+        let stage = DWBMetrics.queueCardOpenStage(in: bounds)
+
+        XCTAssertEqual(stage.minX, bounds.minX)
+        XCTAssertEqual(stage.minY, bounds.minY)
+        XCTAssertEqual(stage.height, bounds.height)
+        XCTAssertEqual(card.minX - stage.maxX, 16)
+    }
+
     // MARK: - Contrast
 
     func testOnDarkTextStopsReachFourPointFiveAgainstEveryDarkSurface() {

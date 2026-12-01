@@ -68,6 +68,7 @@ targets:
       - path: dwb-skim/Player/QueueOrderPlanner.swift
       - path: dwb-skim/Player/QueueRenameReconciler.swift
       - path: dwb-skim/Player/QueueDisplayProjection.swift
+      - path: dwb-skim/Player/QueueOpenPolicy.swift
       - path: dwb-skim/Player/SkimFileRenamer.swift
       - path: dwb-skim/Player/SkimReviewStatusDescriptor.swift
       - path: dwb-skim/Player/SkimMarkerRenameUndo.swift

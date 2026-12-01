@@ -56,6 +56,7 @@
 		304E2135D04857C09C6426AF /* DWBControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3BB61A7322D27BB534F921 /* DWBControls.swift */; };
 		310C77B89296ADC60E6034DC /* DWBSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0E101E9BDBE131EE075337C /* DWBSheets.swift */; };
 		31FB9869C690474565B6A55F /* ShortcutCommandTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6094D18C4FE6B7300D64E3A3 /* ShortcutCommandTableTests.swift */; };
+		329E495D736AC45A4EFD869E /* QueueOpenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E28DE88A9806C155A10625F /* QueueOpenPolicy.swift */; };
 		331CBFF42F06E617F660B59B /* ErrorSurfacePresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6FFE87AC2BE5FBD877B8423 /* ErrorSurfacePresentationTests.swift */; };
 		3372422D1C1A7F94E499A9B2 /* BackgroundAudioPlaybackController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64AE484B8F499E8D6856BA77 /* BackgroundAudioPlaybackController.swift */; };
 		3384BD1A1E08E1F4C058A39B /* ShortcutValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83C68CB8D470BDFD593A68D3 /* ShortcutValidationTests.swift */; };
@@ -87,6 +88,7 @@
 		55ACA17C2D456442BA0AE9C6 /* QueueMarkerChipTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4FE7C5C0551CF620B684508 /* QueueMarkerChipTests.swift */; };
 		567C4276208CF83C3C9A62EA /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D22986A88AA93280DC91E95 /* AppDelegate.swift */; };
 		57F1C924D9E4FF3BBFED465A /* SkimTogglePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4011E508FB28BB2055F4E1 /* SkimTogglePolicy.swift */; };
+		5B222D2C46A9A3CEE7127A64 /* QueueOpenPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E28DE88A9806C155A10625F /* QueueOpenPolicy.swift */; };
 		5BBB523C571B4ADC59BA6B11 /* ShortcutFocusRouting.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCEAC8649143081BD85E908D /* ShortcutFocusRouting.swift */; };
 		5C2D6A9B1BBAF9F73E68D4B5 /* SkimMediaAssignment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81735D8B8A51AD65CA63880B /* SkimMediaAssignment.swift */; };
 		5C8474C7C23D6CBDE7B5D385 /* ShortcutsPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33B12233C1802489A3381324 /* ShortcutsPageView.swift */; };
@@ -195,6 +197,7 @@
 		E0AABA5BB23A4869D7341287 /* SkimTogglePolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2D4877827DF1F16C124B7E1 /* SkimTogglePolicyTests.swift */; };
 		E0E4E5C1B97043DB9E13A690 /* QueuePanelResizeHandleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65EC15FBBB657CA4B3200C6 /* QueuePanelResizeHandleView.swift */; };
 		E1423B2D1A740ED89A5D3CCA /* ShortcutCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF69BB61333ADD571E244CA4 /* ShortcutCommands.swift */; };
+		E192606F35309975076D8AA3 /* QueueOpenPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9457D81A5A39E9498BFA5F8 /* QueueOpenPolicyTests.swift */; };
 		E4ACEA7BECA5F841A88C0A42 /* ProgressiveRandomSkimPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BAEEB44F8E329033EF3F248 /* ProgressiveRandomSkimPlan.swift */; };
 		E53911A799C9C7DFBF14D25D /* SettingsSkimPreviewAudioAdvancedAboutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84F66A185AF7CC2B97CB42ED /* SettingsSkimPreviewAudioAdvancedAboutTests.swift */; };
 		E549A6EAB4FBC7EF49E7CED9 /* SkimPlaybackStartIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE62B2CC86FF7C719E5CA4E3 /* SkimPlaybackStartIntent.swift */; };
@@ -267,6 +270,7 @@
 		3B6333FBE562165C3DE4754F /* QueueEmptyStatePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueEmptyStatePresentation.swift; sourceTree = "<group>"; };
 		3CBE7901DCD5231C7BAD8328 /* UndoToastPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoToastPresentationTests.swift; sourceTree = "<group>"; };
 		3D11752910F4F1DC7AF08C52 /* SkimPreviewDeadlineReliabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkimPreviewDeadlineReliabilityTests.swift; sourceTree = "<group>"; };
+		3E28DE88A9806C155A10625F /* QueueOpenPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueOpenPolicy.swift; sourceTree = "<group>"; };
 		3E36D732B0B9EDB59A2CD5C0 /* QueueMarkerChipPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueMarkerChipPresentation.swift; sourceTree = "<group>"; };
 		44F29303F92C7D7F8C057A40 /* SkimStripLayoutPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkimStripLayoutPlan.swift; sourceTree = "<group>"; };
 		46E210D3D9BF453D6485B7F5 /* DebugLogSanitizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugLogSanitizer.swift; sourceTree = "<group>"; };
@@ -362,6 +366,7 @@
 		D2B8D9C9C98ECD95E27080CC /* VideoAudioNormalizationPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoAudioNormalizationPolicyTests.swift; sourceTree = "<group>"; };
 		D46AA33BD6A5E1E01A70A4DA /* BookmarkStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkStoreTests.swift; sourceTree = "<group>"; };
 		D8107769D85F82BC3C958A65 /* ErrorSurfacePresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ErrorSurfacePresentation.swift; sourceTree = "<group>"; };
+		D9457D81A5A39E9498BFA5F8 /* QueueOpenPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QueueOpenPolicyTests.swift; sourceTree = "<group>"; };
 		DB4002FF7B034C11FF9E6493 /* SkimPreviewPlaybackPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkimPreviewPlaybackPlan.swift; sourceTree = "<group>"; };
 		DCEAC8649143081BD85E908D /* ShortcutFocusRouting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutFocusRouting.swift; sourceTree = "<group>"; };
 		DE3772071B27CA36C2D6126A /* ScaleMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScaleMode.swift; sourceTree = "<group>"; };
@@ -432,6 +437,7 @@
 				260CE247334B7748FB5C883F /* QueueFooterPresentationTests.swift */,
 				B4FE7C5C0551CF620B684508 /* QueueMarkerChipTests.swift */,
 				6A9781A496AC8B726D2FA628 /* QueueNameFittingTests.swift */,
+				D9457D81A5A39E9498BFA5F8 /* QueueOpenPolicyTests.swift */,
 				1F63BA24D5F52BC71E089EC9 /* QueueOrderPlannerTests.swift */,
 				09FB0335BF5560643A61DDFB /* QueuePanelGeometryTests.swift */,
 				90D71FC9F564CF808E05B9BF /* QueuePanelWidthPolicyTests.swift */,
@@ -554,6 +560,7 @@
 				87D3A5F675A484B4CD3AC267 /* QueueHeaderView.swift */,
 				3E36D732B0B9EDB59A2CD5C0 /* QueueMarkerChipPresentation.swift */,
 				97C3714F31DAB112A1095AC7 /* QueueNameFitting.swift */,
+				3E28DE88A9806C155A10625F /* QueueOpenPolicy.swift */,
 				9CBEE2AD9CA257EB75B841C8 /* QueueOrderPlanner.swift */,
 				54E8682BD05143B3383F3CE6 /* QueuePageView.swift */,
 				9DB7970E2F74CEAE0AD240F7 /* QueuePanelGeometry.swift */,
@@ -649,7 +656,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					6461F3DB073B13D5459320CE = {
 						DevelopmentTeam = "";
@@ -739,6 +746,7 @@
 				BC7707CA8E478B242B960CEB /* QueueHeaderView.swift in Sources */,
 				C7C53C0B5C41B7E6636BDC22 /* QueueMarkerChipPresentation.swift in Sources */,
 				0EA283D5EDFC12749DB62BF4 /* QueueNameFitting.swift in Sources */,
+				5B222D2C46A9A3CEE7127A64 /* QueueOpenPolicy.swift in Sources */,
 				F0FF056478282F44E0F27BC6 /* QueueOrderPlanner.swift in Sources */,
 				D5DD51594A1501D08A605137 /* QueuePageView.swift in Sources */,
 				125CDB25314FE553ED28FC53 /* QueuePanelGeometry.swift in Sources */,
@@ -849,6 +857,8 @@
 				55ACA17C2D456442BA0AE9C6 /* QueueMarkerChipTests.swift in Sources */,
 				2A2FCE527F75587C6BDECA22 /* QueueNameFitting.swift in Sources */,
 				810922E2CCA727E60B36F839 /* QueueNameFittingTests.swift in Sources */,
+				329E495D736AC45A4EFD869E /* QueueOpenPolicy.swift in Sources */,
+				E192606F35309975076D8AA3 /* QueueOpenPolicyTests.swift in Sources */,
 				25AF6FF31FFE0AAD4055B0A2 /* QueueOrderPlanner.swift in Sources */,
 				A3D548A9CF06220E596CBFB8 /* QueueOrderPlannerTests.swift in Sources */,
 				1792D276E14544D68780DDE8 /* QueuePanelGeometry.swift in Sources */,
