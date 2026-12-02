@@ -4,6 +4,17 @@ All notable changes to dwb skim are listed here, newest first.
 
 The version numbers restarted at 1.2.1 on 2026-11-15. Earlier builds used a different numbering scheme (the last was 4.2.2). Those builds are not listed.
 
+## 1.2.5 — Unreleased
+
+### Added
+
+- **Fullscreen queue.** Press `Q` or use the Queue button to open the queue over the video.
+
+### Changed
+
+- **Queue opens on the current item.** When you open the queue in a window or fullscreen, it scrolls to and selects the playing or paused item if that item matches the active filters. Keyboard focus stays where it was.
+- **Queue selection follows playback.** If the playing item is the only selected row, the selection moves to the next playing item.
+
 ## 1.2.4 — 2026-11-17
 
 ### Added

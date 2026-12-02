@@ -18,7 +18,7 @@ dwb skim is a native Swift/AppKit app for macOS 13 and newer, built for going th
 
 It is local-only: no streaming, cloud library, accounts, telemetry, transcoding, or editing.
 
-> **Current version:** v1.2.4. See [CHANGELOG.md](CHANGELOG.md) for what is new.
+> **Source version:** v1.2.5. See [CHANGELOG.md](CHANGELOG.md) for the release history.
 
 ## Features
 
@@ -30,6 +30,7 @@ It is local-only: no streaming, cloud library, accounts, telemetry, transcoding,
 **Playback and queue**
 - Local video, still images, and animated GIFs, added by drag and drop, File > Open, or Finder Open With. Folders are imported recursively.
 - Sequential, Shuffle, and Weighted order, with Loop Queue, search, sorting, bookmarks, and a resizable queue panel.
+- In fullscreen, the queue opens over the video. In either view, opening the queue scrolls to and selects the playing or paused item if it matches the active filters.
 - Per-window volume (up to 200%), speed, and opacity, and up to five independent windows with a Four Window Grid.
 - Media that cannot be played shows a short message and the queue moves on.
 

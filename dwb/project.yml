@@ -36,8 +36,8 @@ targets:
     settings:
       base:
         INFOPLIST_FILE: dwb-skim/Resources/Info.plist
-        MARKETING_VERSION: "1.2.4"
-        CURRENT_PROJECT_VERSION: "65"
+        MARKETING_VERSION: "1.2.5"
+        CURRENT_PROJECT_VERSION: "66"
         PRODUCT_BUNDLE_IDENTIFIER: com.dwb.skim
         PRODUCT_NAME: "dwb skim"
         PRODUCT_MODULE_NAME: dwb_skim
